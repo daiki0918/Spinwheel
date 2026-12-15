@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmopolitan Funeral Homes-Inc. · Spin the Wheel</title>
+<link rel="icon" href="logo.png">
+<style>
+  :root {
+    --bg: #0a1450;         /* deep tone of the logo blue */
+    --surface: #131f69;
+    --line: #4658b4;
+    --text: #ffffff;
+    --muted: #b9c3f0;
+    --gold: #f2c14e;
+    --ivory: #fbf6e9;
+    --red: #c8102e;
+    --serif: Georgia, "Times New Roman", serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); background: var(--bg);
+  }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: .5; }
+  header, main { position: relative; z-index: 1; width: 100%; max-width: 1440px; margin: 0 auto; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 16px 20px 0; }
+  /* Logo ships on black; screen blend drops the black onto the dark page. The filter turns it white. */
+  header .logo { width: 60px; height: auto; mix-blend-mode: screen; filter: grayscale(1) brightness(6); }
+  .brand { flex: 1 1 240px; }
+  h1 { margin: 0; font: 700 clamp(1.15rem, 1rem + .9vw, 1.6rem)/1.2 var(--serif); text-wrap: balance; }
+  .sub { margin: .2rem 0 0; color: var(--muted); font-size: .95rem; }
+  .greeting { margin: 0; font: italic clamp(1.15rem, 1rem + .9vw, 1.6rem)/1.3 var(--serif); color: var(--gold); }
+
+  main { flex: 1; display: grid; gap: 20px; justify-items: center; padding: 16px 20px 24px; }
+
+  .tabs { display: flex; gap: 4px; width: 100%; max-width: 360px; padding: 4px; border-radius: 12px; background: var(--surface); }
+  .tab {
+    flex: 1; min-height: 44px; padding: 0 1em; border: 0; border-radius: 9px;
+    background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { background: var(--ivory); color: var(--bg); }
+
+  .stage { position: relative; width: min(100%, 620px); aspect-ratio: 1; margin-top: 16px; }
+  #wheel { width: 100%; height: 100%; display: block; cursor: pointer; border-radius: 50%; }
+  #wheel.busy { cursor: progress; }
+  .pointer {
+    position: absolute; top: -20px; left: 50%;
+    width: 44px; height: 58px; margin-left: -22px;
+    transform-origin: 50% 16px; pointer-events: none; z-index: 2;
+  }
+
+  .panel { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 360px; min-width: 0; }
+  .readout { color: var(--muted); text-align: center; }
+  .readout b {
+    display: block; color: var(--text); font-size: 4rem; line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    /* one fixed line, so long names never shift the layout mid-spin */
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .controls { display: flex; gap: 10px; }
+  .btn {
+    min-height: 44px; padding: 0 1.1em; border: 1px solid var(--line); border-radius: 10px;
+    background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: var(--line); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-spin { flex: 1; min-height: 60px; border: 0; background: var(--gold); color: #2b1c00; font-size: 1.4rem; font-weight: 800; }
+  .btn-spin:hover:not(:disabled) { background: #ffd672; }
+
+  .status { margin: 0; color: var(--muted); text-align: center; }
+  .status strong { color: var(--text); }
+  .toggles { display: flex; justify-content: center; }
+  .toggle { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; user-select: none; }
+  input[type="checkbox"] {
+    appearance: none; flex: none; width: 20px; height: 20px; margin: 0; cursor: pointer;
+    border: 2px solid #7f8fe0; border-radius: 6px; background: var(--bg) center / 14px no-repeat;
+  }
+  input[type="checkbox"]:is(:checked, :indeterminate) { border-color: var(--gold); background-color: var(--gold); }
+  input[type="checkbox"]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%232b1c00' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 7.5 5.5 10.5 11.5 3.5'/%3E%3C/svg%3E"); }
+  input[type="checkbox"]:indeterminate { background-image: linear-gradient(#2b1c00, #2b1c00); background-size: 10px 3px; }
+  input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
+  @media (forced-colors: active) { input[type="checkbox"] { appearance: auto; } }
+
+  .entry-panel { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--surface); }
+  .entry-panel h2 { margin: 0; font-size: 1rem; }
+  .manage { display: flex; gap: 8px; }
+  .manage input {
+    flex: 1; min-width: 0; min-height: 44px; padding: 0 .8em;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit;
+  }
+  .manage input::placeholder { color: var(--muted); opacity: 1; }
+  .select-all {
+    display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 0 8px 8px;
+    border-bottom: 1px solid var(--line); font-weight: 600; cursor: pointer;
+  }
+  .select-all output { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .entry-list {
+    flex: 1 1 0; min-height: 220px; max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 4px;
+  }
+  /* Names need more room than numbers. */
+  body:has(#namesTab[aria-selected="true"]) .entry-list { grid-template-columns: 1fr 1fr; }
+  .entry-row { display: flex; gap: 8px; align-items: center; min-width: 0; min-height: 36px; padding: 0 8px; border-radius: 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .entry-row span { min-width: 0; overflow-wrap: anywhere; }
+  .entry-row input:focus-visible { outline-offset: -1px; }
+  .entry-row:hover { background: #22308a; }
+  .entry-row:has(:checked) { background: #2f3f9f; }
+  .entry-empty { grid-column: 1 / -1; padding: 8px; color: var(--muted); text-align: center; }
+  .manage-message { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .9rem; }
+  .manage-message:empty { min-height: 0; margin-top: -10px; } /* no blank gap, but still announced by screen readers */
+
+  /* Wheel beside the controls, sized so both fit one screen without scrolling. */
+  @media (min-width: 860px) {
+    header { padding-inline: 32px; }
+    main {
+      grid-template: "stage tabs" auto "stage panel" 1fr / minmax(0, 1fr) 360px;
+      gap: 12px 48px; padding: 12px 32px 24px;
+    }
+    .tabs { grid-area: tabs; }
+    .panel { grid-area: panel; gap: 12px; }
+    .stage { grid-area: stage; align-self: center; width: min(100%, max(360px, 100vh - 150px)); }
+    .entry-list { min-height: 110px; max-height: none; }
+  }
+
+  /* Short laptop screens: tighten the panel so it still fits without scrolling. */
+  @media (min-width: 860px) and (max-height: 820px) {
+    .panel { gap: 8px; }
+    .readout b { font-size: 3rem; }
+    .entry-panel { gap: 8px; padding: 12px; }
+    .entry-list { min-height: 80px; }
+  }
+
+  /* Full-screen transparent dialog so the confetti canvas inside it sits above the backdrop */
+  dialog {
+    width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0; background: transparent;
+  }
+  dialog[open] { display: grid; place-items: center; }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { background: rgba(5, 10, 45, .8); overflow: hidden; overscroll-behavior: contain; }
+  #confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* Raffle ticket: the stub with the button is torn off along the dashed line. */
+  .card {
+    --stub: 108px; --notch: calc(100% - var(--stub));
+    position: relative; z-index: 1; width: min(90vw, 480px); padding: 28px 32px 0; text-align: center;
+    background: var(--ivory); color: #4d4733; border-radius: 18px;
+    -webkit-mask: radial-gradient(circle 14px at 0 var(--notch), #0000 97%, #000), radial-gradient(circle 14px at 100% var(--notch), #0000 97%, #000);
+    -webkit-mask-composite: source-in;
+    mask: radial-gradient(circle 14px at 0 var(--notch), #0000 97%, #000), radial-gradient(circle 14px at 100% var(--notch), #0000 97%, #000);
+    mask-composite: intersect;
+    animation: pop .35s cubic-bezier(.2, 1.2, .4, 1);
+  }
+  .seal { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 50%; background: var(--bg); isolation: isolate; }
+  .seal .logo { width: 54px; mix-blend-mode: screen; filter: grayscale(1) brightness(6); }
+  #resultLabel { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  #winNum {
+    margin: .08em 0 .12em; color: var(--red); font-weight: 800;
+    font-size: clamp(3.4rem, 2.4rem + 6vw, 6.5rem); line-height: 1.05;
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-wrap: balance;
+  }
+  body:has(#namesTab[aria-selected="true"]) #winNum { font-size: clamp(2.5rem, 2rem + 3vw, 4.25rem); }
+  #resultNote { margin: 0 0 22px; }
+  .card form { display: flex; align-items: center; height: var(--stub); border-top: 2px dashed #c9bd98; }
+  .card .btn:focus-visible { outline-color: var(--bg); }
+  .confirm {
+    width: min(90vw, 420px); padding: 28px; text-align: center; border-radius: 18px;
+    background: var(--ivory); color: #4d4733; animation: pop .2s ease-out;
+  }
+  .confirm h1 { color: var(--bg); font-size: 1.5rem; }
+  .confirm p { margin: 10px 0 24px; line-height: 1.5; text-wrap: balance; }
+  .confirm form { display: flex; gap: 10px; }
+  .confirm .btn { flex: 1; min-height: 48px; border-color: #b9ae8c; color: var(--bg); }
+  .confirm .btn:hover { background: #ece3ca; }
+  .confirm .btn-danger, .confirm .btn-danger:hover { border-color: var(--red); background: var(--red); color: #fff; }
+  .confirm .btn-danger:hover { background: #a50d25; }
+  .confirm .btn:focus-visible { outline-color: var(--bg); }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .card, .confirm { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<header>
+  <img class="logo" src="logo.png" alt="Cosmopolitan Funeral Homes logo" width="3282" height="3046">
+  <div class="brand">
+    <h1>Cosmopolitan Funeral Homes-Inc.</h1>
+    <p class="sub">Christmas Party Raffle - Two Spin Wheels</p>
+  </div>
+  <p class="greeting">Merry Christmas &amp; Happy New Year!</p>
+</header>
+
+<main>
+  <div class="tabs" role="tablist" aria-label="Raffle wheels">
+    <button class="tab" id="numbersTab" type="button" role="tab" aria-selected="true" tabindex="0">Numbers</button>
+    <button class="tab" id="namesTab" type="button" role="tab" aria-selected="false" tabindex="-1">Minor/Major</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <svg class="pointer" id="pointer" viewBox="0 0 44 58" aria-hidden="true">
+      <path d="M22 56 L4 18 A18 18 0 1 1 40 18 Z" fill="#f2c14e" stroke="#0a1450" stroke-width="3" stroke-linejoin="round"/>
+      <!-- star on the pointer head -->
+      <path d="M22 7 L24.6 13.4 L31.5 13.9 L26.2 18.3 L27.9 25 L22 21.3 L16.1 25 L17.8 18.3 L12.5 13.9 L19.4 13.4 Z" fill="#c8102e"/>
+    </svg>
+    <canvas id="wheel" role="img" aria-label="Empty wheel"></canvas>
+  </div>
+
+  <div class="panel">
+    <div class="readout" aria-hidden="true">Pointer on <b id="current">–</b></div>
+
+    <div class="controls">
+      <button class="btn btn-spin" id="spinBtn" type="button">SPIN</button>
+      <button class="btn" id="resetBtn" type="button">Reset</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+
+    <div class="toggles">
+      <label class="toggle"><input type="checkbox" id="soundToggle" checked> Sound</label>
+    </div>
+
+    <section class="entry-panel" aria-labelledby="entryPanelTitle">
+      <h2 id="entryPanelTitle">Current entries</h2>
+      <div class="manage">
+        <input id="entryInput" type="text" autocomplete="off" placeholder="Enter a number">
+        <button class="btn" id="addEntryBtn" type="button">Add</button>
+      </div>
+      <label class="select-all">
+        <input type="checkbox" id="selectAll"> Select all
+        <output id="selectedCount" for="selectAll entryList"></output>
+      </label>
+      <div id="entryList" class="entry-list" role="group" aria-label="Current wheel entries"></div>
+      <button class="btn" id="removeBtn" type="button">Remove selected</button>
+      <p class="manage-message" id="manageMessage" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</main>
+
+<dialog id="result" aria-labelledby="resultLabel">
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div class="card">
+    <span class="seal"><img class="logo" src="logo.png" alt=""></span>
+    <p id="resultLabel">Winning number</p>
+    <p id="winNum">0</p>
+    <p id="resultNote"></p>
+    <form method="dialog"><button class="btn btn-spin" autofocus>Continue</button></form>
+  </div>
+</dialog>
+
+<dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <div class="confirm">
+    <h1 id="confirmTitle"></h1>
+    <p id="confirmText"></p>
+    <form method="dialog">
+      <button class="btn" value="" autofocus>Cancel</button>
+      <button class="btn btn-danger" id="confirmYes" value="yes"></button>
+    </form>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'cosmopolitan-spin-wheel-state-v2';
+  const MAX_NUMBER = 9999;
+  const TAU = Math.PI * 2;
+  const COLORS = [
+    { bg: '#c8102e', ink: '#ffffff' },
+    { bg: '#0f7a3d', ink: '#ffffff' },
+    { bg: '#fbf6e9', ink: '#a00d25' },
+    { bg: '#e0a82e', ink: '#3a2400' },
+  ];
+  const BULBS = 32;
+  const BULB_COLOR = '255,221,140';
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), canvas = $('wheel'), ctx = canvas.getContext('2d');
+  const pointer = $('pointer'), current = $('current');
+  const spinBtn = $('spinBtn'), resetBtn = $('resetBtn');
+  const soundToggle = $('soundToggle');
+  const statusEl = $('status'), dialog = $('result'), winNum = $('winNum'), resultNote = $('resultNote');
+  const entryInput = $('entryInput'), addEntryBtn = $('addEntryBtn');
+  const entryList = $('entryList'), selectAll = $('selectAll');
+  const selectedCount = $('selectedCount'), removeBtn = $('removeBtn');
+  const manageMessage = $('manageMessage');
+  const confettiCanvas = $('confetti'), cctx = confettiCanvas.getContext('2d');
+  const resultLabel = $('resultLabel'), confirmDialog = $('confirmDialog');
+  const tabs = { numbers: $('numbersTab'), names: $('namesTab') };
+
+  const logo = new Image();
+  logo.src = 'logo.png';
+
+  let activeTab = 'numbers';
+  let numberEntries = [];
+  let numbers = numberEntries;
+  let nameEntries = [];
+  let rotation = 0;          // radians, clockwise
+  let velocity = 0;          // radians per frame, drives motion blur + light chase
+  let spinning = false;
+  let anim = null;           // per-frame spin step; returns true when done
+  let winAt = 0;             // timestamp of last win, for bulb blink + segment glow
+  let size = 0, dpr = 1;
+  let lastIndex = -1, lastClickAt = 0;
+  let pendingWinner = null;
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        activeTab, numberEntries, nameEntries,
+        sound: soundToggle.checked,
+      }));
+    } catch (_) {
+      // Storage can be unavailable for local files; the wheel still works in memory.
+    }
+  }
+
+  function restoreState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (!saved || !Array.isArray(saved.numberEntries) || !Array.isArray(saved.nameEntries)) return;
+      if (saved.numberEntries.every(Number.isInteger) && saved.numberEntries.every(n => n >= 1)) {
+        numberEntries = saved.numberEntries;
+      }
+      if (saved.nameEntries.every(name => typeof name === 'string')) {
+        nameEntries = saved.nameEntries;
+      }
+      if (saved.activeTab === 'numbers' || saved.activeTab === 'names') activeTab = saved.activeTab;
+      if (typeof saved.sound === 'boolean') soundToggle.checked = saved.sound;
+    } catch (_) {
+      // Ignore malformed or unavailable saved state and use a fresh raffle.
+    }
+  }
+
+  restoreState();
+  Object.entries(tabs).forEach(([key, tab]) => {
+    const selected = key === activeTab;
+    tab.setAttribute('aria-selected', selected);
+    tab.tabIndex = selected ? 0 : -1;
+  });
+
+  // Pre-rendered wheel face; each frame just rotates this bitmap.
+  const off = document.createElement('canvas');
+  const octx = off.getContext('2d');
+
+  const mod = (a, m) => ((a % m) + m) % m;
+  // Unbiased-enough random in [0,1) from the crypto RNG for fair draws.
+  const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
+  function activeEntries() {
+    if (activeTab === 'numbers') return numberEntries;
+    return nameEntries;
+  }
+
+  function syncEntries() {
+    numbers = activeEntries();
+  }
+
+  function tabLabel() {
+    return activeTab === 'numbers' ? 'Numbers' : 'Names';
+  }
+
+  function updateManagerUI(message = '') {
+    const numbersMode = activeTab === 'numbers';
+    entryInput.placeholder = numbersMode ? 'Number or range, e.g. 1-150' : 'Enter a name';
+    entryInput.setAttribute('aria-label', numbersMode ? 'Number or range to add, for example 1-150' : 'Name to add');
+    manageMessage.textContent = message;
+    renderEntryList();
+  }
+
+  function renderEntryList() {
+    entryList.replaceChildren();
+    if (!numbers.length) {
+      const empty = document.createElement('span');
+      empty.className = 'entry-empty';
+      empty.textContent = 'No entries available';
+      entryList.append(empty);
+      updateSelection();
+      return;
+    }
+    for (const entry of numbers) {
+      const label = document.createElement('label');
+      label.className = 'entry-row';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = String(entry);
+      checkbox.setAttribute('aria-label', `Select ${entry}`);
+      const text = document.createElement('span');
+      text.textContent = String(entry);
+      label.append(checkbox, text);
+      entryList.append(label);
+    }
+    updateSelection();
+  }
+
+  function updateSelection() {
+    const total = numbers.length, count = entryList.querySelectorAll('input:checked').length;
+    selectAll.disabled = !total;
+    selectAll.checked = total > 0 && count === total;
+    selectAll.indeterminate = count > 0 && count < total;
+    selectedCount.textContent = `${count} of ${total} selected`;
+    removeBtn.disabled = !count;
+    removeBtn.textContent = count ? `Remove selected (${count})` : 'Remove selected';
+  }
+
+  // Entries typed in the box: one name, one number, or every number in a range like "1-150". Null if invalid.
+  function entryValues() {
+    const text = entryInput.value.trim();
+    if (activeTab === 'names') return text ? [text] : null;
+    const match = text.match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    if (!match) return null;
+    const a = Number(match[1]), b = Number(match[2] ?? a);
+    const low = Math.min(a, b), high = Math.max(a, b);
+    if (low < 1 || high > MAX_NUMBER) return null;
+    return Array.from({ length: high - low + 1 }, (_, i) => low + i);
+  }
+
+  function addEntries() {
+    if (spinning || dialog.open) return;
+    const values = entryValues();
+    if (!values) {
+      updateManagerUI(activeTab === 'numbers' ? `Enter a number from 1 to ${MAX_NUMBER}, or a range like 1-150.` : 'Enter a name first.');
+      return;
+    }
+    const list = activeEntries(), existing = new Set(list);
+    const added = values.filter(value => !existing.has(value));
+    const what = values.length === 1 ? values[0] : `${values[0]}-${values.at(-1)}`;
+    if (!added.length) { updateManagerUI(`${what} is already on the wheel.`); return; }
+    list.push(...added);
+    entryInput.value = '';
+    rotation = 0;
+    winAt = 0;
+    syncEntries();
+    buildWheel();
+    updateUI();
+    saveState();
+    const skipped = values.length - added.length;
+    updateManagerUI(`${what} added to the ${tabLabel()} wheel.${skipped ? ` Skipped ${skipped} already there.` : ''}`);
+  }
+
+  // Resolves true only when the action button is pressed; Cancel and Esc resolve false.
+  function ask(title, text, action) {
+    $('confirmTitle').textContent = title;
+    $('confirmText').textContent = text;
+    $('confirmYes').textContent = action;
+    confirmDialog.returnValue = '';
+    confirmDialog.showModal();
+    return new Promise(resolve => {
+      confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'yes'), { once: true });
+    });
+  }
+
+  async function removeSelected() {
+    if (spinning || dialog.open) return;
+    const selected = [...entryList.querySelectorAll('input:checked')].map(input => input.value);
+    if (!selected.length) return;
+    if (selected.length > 1 && selected.length === numbers.length && !await ask(`Remove all ${selected.length} entries?`, `The ${tabLabel()} wheel will be empty. You can't undo this.`, 'Remove all')) return;
+    const values = new Set(activeTab === 'numbers' ? selected.map(Number) : selected);
+    const remaining = activeEntries().filter(entry => !values.has(entry));
+    if (activeTab === 'numbers') numberEntries = remaining;
+    else nameEntries = remaining;
+    rotation = 0;
+    winAt = 0;
+    syncEntries();
+    buildWheel();
+    updateUI();
+    saveState();
+    renderEntryList();
+    manageMessage.textContent = `${selected.length} entr${selected.length === 1 ? 'y' : 'ies'} removed from the ${tabLabel()} wheel.`;
+  }
+
+  // Geometry shared by buildWheel/render.
+  const geo = () => { const c = size / 2, R = c * 0.985; return { c, R, r: R * 0.89, hubR: c * 0.2 }; };
+
+  function colorFor(i, n) {
+    let k = i % COLORS.length;
+    if (n > 1 && i === n - 1 && k === 0) k = 1; // avoid matching colour where the wheel wraps
+    return COLORS[k];
+  }
+
+  // Segment i spans wheel angles [i*seg, (i+1)*seg) measured clockwise from the top.
+  // The pointer is at the top, so the wheel angle under it is -rotation.
+  function indexAt(rot) {
+    const n = numbers.length;
+    if (!n) return -1;
+    return Math.floor(mod(-rot, TAU) / (TAU / n)) % n;
+  }
+
+  function buildWheel() {
+    const g = octx, S = size, { c, r, hubR } = geo(), n = numbers.length;
+    g.clearRect(0, 0, S, S);
+
+    if (!n) {
+      g.beginPath(); g.arc(c, c, r, 0, TAU); g.fillStyle = '#0b1550'; g.fill();
+      return;
+    }
+
+    const seg = TAU / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = -Math.PI / 2 + i * seg;
+      g.beginPath(); g.moveTo(c, c);
+      g.arc(c, c, r, a0, a0 + seg + (n > 1 ? 0.003 : 0)); // tiny overlap hides anti-alias seams
+      g.closePath();
+      g.fillStyle = colorFor(i, n).bg; g.fill();
+    }
+
+    if (n > 1 && n <= 90) {
+      g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = Math.max(1, dpr);
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + i * seg;
+        g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); g.stroke();
+      }
+    }
+
+    const fs = Math.max(5 * dpr, Math.min(r * 0.1, (TAU * r * 0.86 / n) * 0.95));
+    g.font = `700 ${fs}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let i = 0; i < n; i++) {
+      g.save();
+      g.translate(c, c);
+      g.rotate(-Math.PI / 2 + (i + 0.5) * seg);
+      g.fillStyle = colorFor(i, n).ink;
+      g.fillText(String(numbers[i]), r * 0.95, 0, r * 0.95 - hubR * 1.15); // max width keeps long names clear of the hub
+      g.restore();
+    }
+  }
+
+  function drawRim(now) {
+    const { c, R, r } = geo();
+    // Navy ring with gold edges (static, does not rotate).
+    ctx.beginPath(); ctx.arc(c, c, R, 0, TAU); ctx.arc(c, c, r, 0, TAU, true);
+    ctx.fillStyle = '#060c35'; ctx.fill('evenodd');
+    ctx.lineWidth = Math.max(2, size * 0.005); ctx.strokeStyle = '#f2c14e';
+    for (const rad of [r, R]) { ctx.beginPath(); ctx.arc(c, c, rad, 0, TAU); ctx.stroke(); }
+
+    // Marquee bulbs: chase while spinning, blink after a win, gentle breathing when idle.
+    const br = (R - r) * 0.26, rr = (R + r) / 2;
+    const sinceWin = now - winAt;
+    const chase = Math.floor(rotation * 3);
+    for (let i = 0; i < BULBS; i++) {
+      let on;
+      if (spinning) on = mod(i + chase, 3) === 0 ? 1 : 0.25;
+      else if (winAt && sinceWin < 3500) on = (Math.floor(sinceWin / 180) + i) % 2 ? 1 : 0.2;
+      else on = 0.65 + 0.35 * Math.sin(now / 600 + i * 0.6);
+      if (reduceMotion) on = 0.85;
+      const a = -Math.PI / 2 + (i / BULBS) * TAU;
+      const x = c + Math.cos(a) * rr, y = c + Math.sin(a) * rr;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, br * 2.6);
+      const col = BULB_COLOR;
+      glow.addColorStop(0, `rgba(${col},${0.8 * on})`); glow.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, br * 2.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = on > 0.5 ? `rgb(${col})` : `rgba(${col},.35)`;
+      ctx.beginPath(); ctx.arc(x, y, br, 0, TAU); ctx.fill();
+    }
+  }
+
+  function drawHub() {
+    const { c, hubR } = geo();
+    ctx.beginPath(); ctx.arc(c, c, hubR, 0, TAU);
+    ctx.fillStyle = '#060c35'; ctx.fill();
+    ctx.lineWidth = hubR * 0.06;
+    ctx.strokeStyle = '#f2c14e'; ctx.stroke();
+    if (logo.complete && logo.naturalWidth) {
+      const w = hubR * 1.45, h = w * logo.naturalHeight / logo.naturalWidth;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(c, c, hubR * 0.94, 0, TAU); ctx.clip();
+      ctx.globalCompositeOperation = 'screen'; // logo's black background disappears on the dark hub
+      ctx.drawImage(logo, c - w / 2, c - h / 2, w, h);
+      ctx.restore();
+    }
+  }
+
+  function render(now) {
+    const S = size, { c, r } = geo();
+    ctx.clearRect(0, 0, S, S);
+
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
+    ctx.rotate(rotation); ctx.drawImage(off, -c, -c);
+    // Motion blur: layer faint copies along the path just travelled.
+    const v = Math.abs(velocity);
+    if (v > 0.02 && !reduceMotion) {
+      const steps = 4;
+      ctx.globalAlpha = Math.min(0.35, v * 1.5);
+      for (let k = 1; k <= steps; k++) {
+        ctx.rotate(-velocity / steps);
+        ctx.drawImage(off, -c, -c);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    // Winning segment glow under the pointer.
+    if (!spinning && winAt && numbers.length) {
+      const pulse = reduceMotion ? 0.35 : 0.25 + 0.2 * Math.sin(now / 220);
+      const seg = TAU / numbers.length, i = indexAt(rotation);
+      const a0 = -Math.PI / 2 + i * seg + rotation;
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, r, a0, a0 + seg); ctx.closePath();
+      ctx.fillStyle = `rgba(255,255,255,${pulse})`; ctx.shadowColor = '#9fb2ff'; ctx.shadowBlur = 20 * dpr;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawRim(now);
+    drawHub();
+  }
+
+  function loop(now) {
+    if (anim && anim(now)) { anim = null; finish(now); }
+    render(now);
+    requestAnimationFrame(loop);
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    size = Math.max(1, Math.round(stage.clientWidth * dpr));
+    canvas.width = canvas.height = off.width = off.height = size;
+    buildWheel();
+  }
+
+  function updateUI() {
+    const n = numbers.length;
+    const noun = activeTab === 'numbers' ? 'number' : 'name';
+    statusEl.innerHTML = n
+      ? `<strong>${n}</strong> ${noun}${n === 1 ? '' : 's'} on the ${tabLabel()} wheel`
+      : `The ${tabLabel()} wheel is empty. Add a ${noun} to start.`;
+    spinBtn.disabled = spinning || n === 0;
+    resetBtn.disabled = spinning;
+    canvas.classList.toggle('busy', spinning);
+    canvas.setAttribute('aria-label', `${tabLabel()} wheel with ${n} ${activeTab === 'numbers' ? 'numbers' : 'names'}`);
+    lastIndex = indexAt(rotation);
+    current.textContent = n ? numbers[lastIndex] : '–';
+  }
+
+  /* ---------- Sound (Web Audio, no files) ---------- */
+  let actx = null, master = null;
+  function audio() {
+    if (!soundToggle.checked) return null;
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      actx = new AC();
+      master = actx.createGain(); master.gain.value = 0.6; master.connect(actx.destination);
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
+  function tickSound() {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1900, t);
+    o.frequency.exponentialRampToValueAtTime(700, t + 0.03);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    o.connect(g).connect(master);
+    o.start(t); o.stop(t + 0.05);
+  }
+
+  // "Jingle Bells" chorus opening on bell-like tones: [frequency, beats].
+  function winSound() {
+    const a = audio(); if (!a) return;
+    const E = 659.25, G = 783.99, C = 523.25, D = 587.33, beat = 0.2;
+    const tune = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4]];
+    let t = a.currentTime + 0.02;
+    tune.forEach(([f, beats]) => {
+      [1, 2.76].forEach((mult, j) => { // inharmonic partial gives a bell timbre
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = 'sine'; o.frequency.value = f * mult;
+        const peak = j ? 0.05 : 0.22, len = Math.max(0.5, beats * beat * 1.5);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g).connect(master);
+        o.start(t); o.stop(t + len + 0.05);
+      });
+      t += beats * beat;
+    });
+  }
+
+  /* ---------- Spin ---------- */
+  const easeOut = t => 1 - Math.pow(1 - t, 4); // quick start, long friction-like slowdown
+  const easeInOut = t => 0.5 - 0.5 * Math.cos(Math.PI * t);
+
+  function onPointerTick() {
+    const i = indexAt(rotation);
+    if (i === lastIndex) return;
+    lastIndex = i;
+    current.textContent = numbers[i];
+    const now = performance.now();
+    if (now - lastClickAt < 30) return; // at top speed many segments pass per frame; cap the clicks
+    lastClickAt = now;
+    tickSound();
+    if (!reduceMotion) {
+      // Faster wheel = bigger pointer flick.
+      const deg = -12 - Math.min(18, Math.abs(velocity) * 60);
+      pointer.animate(
+        [{ transform: `rotate(${deg}deg)` }, { transform: 'rotate(0deg)' }],
+        { duration: 160, easing: 'cubic-bezier(.3,1.6,.5,1)' }
+      );
+    }
+  }
+
+  function spin() {
+    if (spinning || !numbers.length || dialog.open || pendingWinner !== null) return;
+
+    const target = Math.floor(rand() * numbers.length);
+
+    audio(); // unlock audio on the user's gesture
+    spinning = true; winAt = 0; updateUI();
+
+    const n = numbers.length, seg = TAU / n;
+    const jitter = (rand() - 0.5) * 0.8;                 // land somewhere inside the segment, not dead centre
+    const finalAngle = mod(-(target + 0.5 + jitter) * seg, TAU);
+    const start = rotation;
+    const windup = reduceMotion ? 0 : 550;               // anticipation: pull back before release
+    const back = 0.22;
+    const from = start - (windup ? back : 0);
+    const turns = 6 + Math.floor(rand() * 4);
+    const end = from + mod(finalAngle - mod(from, TAU), TAU) + turns * TAU;
+    const duration = reduceMotion ? 2500 : 6500 + rand() * 2500;
+    const t0 = performance.now();
+
+    anim = now => {
+      const el = now - t0, prev = rotation;
+      if (el < windup) {
+        rotation = start - back * easeInOut(el / windup);
+      } else {
+        const t = Math.min(1, (el - windup) / duration);
+        rotation = from + (end - from) * easeOut(t);
+      }
+      velocity = rotation - prev;
+      onPointerTick();
+      return el >= windup + duration;
+    };
+  }
+
+  function finish(now) {
+    rotation = mod(rotation, TAU);
+    velocity = 0;
+    spinning = false;
+    winAt = now;
+    pendingWinner = numbers[indexAt(rotation)];
+    winNum.textContent = pendingWinner;
+    // Remove and save the winner now, so a reload cannot put it back. The wheel redraws when the card closes.
+    if (activeTab === 'numbers') numberEntries = numberEntries.filter(x => x !== pendingWinner);
+    else nameEntries = nameEntries.filter(x => x !== pendingWinner);
+    saveState();
+    updateUI();
+    resultLabel.textContent = `Winning ${activeTab === 'numbers' ? 'number' : 'name'}`;
+    resultNote.textContent = `This ${activeTab === 'numbers' ? 'number' : 'name'} is now removed from the wheel.`;
+    winSound();
+    // Let the winning segment glow and bulbs flash for a beat before the card.
+    setTimeout(() => { dialog.showModal(); launchConfetti(); }, reduceMotion ? 0 : 700);
+  }
+
+  dialog.addEventListener('close', () => {
+    stopConfetti();
+    pendingWinner = null;
+    winAt = 0;
+    syncEntries();
+    buildWheel();
+    updateUI();
+    updateManagerUI();
+    spinBtn.disabled ? resetBtn.focus() : spinBtn.focus();
+  });
+
+  async function reset() {
+    if (spinning) return;
+    if ((numberEntries.length || nameEntries.length) && !await ask('Reset both wheels?', "This clears every number and name you added. You can't undo this.", 'Reset')) return;
+    numberEntries = [];
+    nameEntries = [];
+    activeTab = 'numbers';
+    Object.entries(tabs).forEach(([key, tab]) => {
+      const selected = key === activeTab;
+      tab.setAttribute('aria-selected', selected);
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    syncEntries();
+    rotation = 0;
+    winAt = 0;
+    buildWheel(); updateUI();
+    updateManagerUI();
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) { /* ignore unavailable storage */ }
+  }
+
+  function selectTab(name) {
+    if (spinning || dialog.open || name === activeTab) return;
+    activeTab = name;
+    Object.entries(tabs).forEach(([key, tab]) => {
+      const selected = key === activeTab;
+      tab.setAttribute('aria-selected', selected);
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    rotation = 0;
+    winAt = 0;
+    pendingWinner = null;
+    syncEntries();
+    buildWheel();
+    updateUI();
+    updateManagerUI();
+    saveState();
+  }
+
+  /* ---------- Confetti ---------- */
+  let confettiRAF = 0;
+  function launchConfetti() {
+    if (reduceMotion) return;
+    const W = innerWidth, H = innerHeight, cd = Math.min(devicePixelRatio || 1, 2);
+    confettiCanvas.width = W * cd; confettiCanvas.height = H * cd;
+    cctx.setTransform(cd, 0, 0, cd, 0, 0);
+    const palette = ['#c8102e', '#ff4d5e', '#0f7a3d', '#3ccf6e', '#f2c14e', '#ffffff', '#3355ee'];
+    const parts = [];
+    const burst = (x, y, dir, count) => {
+      for (let i = 0; i < count; i++) {
+        const a = dir + (Math.random() - 0.5) * 1.1;
+        const s = 9 + Math.random() * 13;
+        parts.push({
+          x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+          w: 6 + Math.random() * 6, h: 10 + Math.random() * 8,
+          rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.4,
+          flip: Math.random() * TAU, vf: 0.1 + Math.random() * 0.2,
+          color: palette[(Math.random() * palette.length) | 0],
+        });
+      }
+    };
+    burst(0, H * 0.75, -Math.PI / 3, 110);          // left cannon
+    burst(W, H * 0.75, -Math.PI * 2 / 3, 110);      // right cannon
+    burst(W / 2, H * 0.4, -Math.PI / 2, 80);        // centre pop
+
+    let last = performance.now();
+    const t0 = last;
+    cancelAnimationFrame(confettiRAF);
+    const step = now => {
+      const dt = Math.min(3, (now - last) / 16.67); last = now;
+      cctx.clearRect(0, 0, W, H);
+      let alive = 0;
+      for (const p of parts) {
+        p.vy += 0.35 * dt;
+        p.vx *= Math.pow(0.985, dt); p.vy *= Math.pow(0.985, dt);
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.rot += p.vr * dt; p.flip += p.vf * dt;
+        if (p.y > H + 30) continue;
+        alive++;
+        cctx.save();
+        cctx.translate(p.x, p.y); cctx.rotate(p.rot); cctx.scale(1, Math.cos(p.flip));
+        cctx.fillStyle = p.color;
+        cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cctx.restore();
+      }
+      if (alive && now - t0 < 7000) confettiRAF = requestAnimationFrame(step);
+      else cctx.clearRect(0, 0, W, H);
+    };
+    confettiRAF = requestAnimationFrame(step);
+  }
+  function stopConfetti() {
+    cancelAnimationFrame(confettiRAF);
+    cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  }
+
+  /* ---------- Snowfall (background) ---------- */
+  (function snow() {
+    if (reduceMotion) return;
+    const sc = $('snow'), s = sc.getContext('2d');
+    let W = 0, H = 0;
+    const fit = () => { W = sc.width = innerWidth; H = sc.height = innerHeight; };
+    fit(); addEventListener('resize', fit);
+    const flakes = Array.from({ length: 70 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: 1 + Math.random() * 2.8, v: 0.4 + Math.random() * 1.1, p: Math.random() * TAU,
+    }));
+    const step = () => {
+      s.clearRect(0, 0, W, H);
+      s.fillStyle = 'rgba(255,255,255,.85)';
+      for (const f of flakes) {
+        f.y += f.v; f.p += 0.015; f.x += Math.sin(f.p) * 0.5;
+        if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
+        s.globalAlpha = 0.35 + f.r / 5;
+        s.beginPath(); s.arc(f.x, f.y, f.r, 0, TAU); s.fill();
+      }
+      s.globalAlpha = 1;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  })();
+
+  /* ---------- Wiring ---------- */
+  spinBtn.addEventListener('click', spin);
+  canvas.addEventListener('click', spin);
+  resetBtn.addEventListener('click', reset);
+  addEntryBtn.addEventListener('click', addEntries);
+  removeBtn.addEventListener('click', removeSelected);
+  entryList.addEventListener('change', updateSelection);
+  selectAll.addEventListener('change', () => {
+    entryList.querySelectorAll('input').forEach(box => { box.checked = selectAll.checked; });
+    updateSelection();
+  });
+  entryInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addEntries(); }
+  });
+  soundToggle.addEventListener('change', saveState);
+  Object.entries(tabs).forEach(([name, tab], index, all) => {
+    tab.addEventListener('click', () => selectTab(name));
+    tab.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const direction = e.key === 'ArrowRight' ? 1 : -1;
+      const next = (index + direction + all.length) % all.length;
+      const nextName = all[next][0];
+      selectTab(nextName);
+      tabs[nextName].focus();
+    });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && e.target === document.body && !dialog.open && !confirmDialog.open) { e.preventDefault(); spin(); }
+  });
+  new ResizeObserver(resize).observe(stage);
+
+  syncEntries();
+  resize();
+  updateUI();
+  updateManagerUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
