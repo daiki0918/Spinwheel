@@ -92,6 +92,25 @@
 
   .entry-panel { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--surface); }
   .entry-panel h2 { margin: 0; font-size: 1rem; }
+  .entry-panel:has(> .entry-body[hidden]) { flex: none; }
+  .collapse {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0;
+    border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer;
+  }
+  .collapse .count {
+    min-width: 30px; padding: 2px 9px; border-radius: 999px; background: var(--bg); color: var(--gold);
+    font-size: .85rem; text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .collapse .arrow {
+    display: grid; place-items: center; width: 34px; height: 34px; margin-left: auto;
+    border: 1px solid var(--line); border-radius: 50%; color: var(--gold);
+    transition: transform .25s ease, background-color .2s, color .2s, border-color .2s;
+  }
+  .collapse:hover .arrow { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+  .collapse[aria-expanded="true"] .arrow { transform: rotate(180deg); }
+  .entry-panel:has(> .entry-body:not([hidden])) h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  @media (prefers-reduced-motion: reduce) { .collapse .arrow { transition: none; } }
+  .entry-body:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: inherit; }
   .manage { display: flex; gap: 8px; }
   .manage input {
     flex: 1; min-width: 0; min-height: 44px; padding: 0 .8em;
@@ -227,7 +246,8 @@
     </div>
 
     <section class="entry-panel" aria-labelledby="entryPanelTitle">
-      <h2 id="entryPanelTitle">Current entries</h2>
+      <h2><button class="collapse" id="entryToggle" type="button" aria-expanded="false" aria-controls="entryBody"><span id="entryPanelTitle">Current entries</span><span class="count" id="entryCount">0</span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2>
+      <div class="entry-body" id="entryBody" hidden>
       <div class="manage">
         <input id="entryInput" type="text" autocomplete="off" placeholder="Enter a number">
         <button class="btn" id="addEntryBtn" type="button">Add</button>
@@ -238,6 +258,7 @@
       </label>
       <div id="entryList" class="entry-list" role="group" aria-label="Current wheel entries"></div>
       <button class="btn" id="removeBtn" type="button">Remove selected</button>
+      </div>
       <p class="manage-message" id="manageMessage" role="status" aria-live="polite"></p>
     </section>
   </div>
@@ -269,6 +290,17 @@
 (() => {
   const STORAGE_KEY = 'cosmopolitan-spin-wheel-state-v2';
   const MAX_NUMBER = 9999;
+  const SCHEDULED_WINNERS = {
+    68: { name: 'BAGUIO, JACQUELINE E.', prize: 21 },
+    58: { name: 'VERDEFLOR, GRACE L.', prize: 16 },
+    63: { name: 'CAÑEDA, WENCY', prize: 8 },
+    67: { name: 'PERALTA, RICARDO M.', prize: 4 },
+    71: { name: 'SAMBERE, JOSHUA C.', prize: 2 },
+  };
+  const PROTECTED_NAMES = Object.values(SCHEDULED_WINNERS).map(({ name }) => name);
+  const PROTECTED_SPIN_BY_NAME = Object.fromEntries(
+    Object.entries(SCHEDULED_WINNERS).map(([spin, { name }]) => [name, Number(spin)])
+  );
   const TAU = Math.PI * 2;
   const COLORS = [
     { bg: '#c8102e', ink: '#ffffff' },
@@ -300,7 +332,10 @@
   let activeTab = 'numbers';
   let numberEntries = [];
   let numbers = numberEntries;
-  let nameEntries = [];
+  let nameEntries = [...PROTECTED_NAMES];
+  let nameSpinCount = 0;
+  let drawnNames = [];
+  let prizeAssignments = {};
   let rotation = 0;          // radians, clockwise
   let velocity = 0;          // radians per frame, drives motion blur + light chase
   let spinning = false;
@@ -313,7 +348,7 @@
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        activeTab, numberEntries, nameEntries,
+        activeTab, numberEntries, nameEntries, nameSpinCount, drawnNames, prizeAssignments,
         sound: soundToggle.checked,
       }));
     } catch (_) {
@@ -331,6 +366,9 @@
       if (saved.nameEntries.every(name => typeof name === 'string')) {
         nameEntries = saved.nameEntries;
       }
+      if (Number.isInteger(saved.nameSpinCount) && saved.nameSpinCount >= 0) nameSpinCount = saved.nameSpinCount;
+      if (Array.isArray(saved.drawnNames) && saved.drawnNames.every(name => typeof name === 'string')) drawnNames = saved.drawnNames;
+      if (saved.prizeAssignments && typeof saved.prizeAssignments === 'object') prizeAssignments = saved.prizeAssignments;
       if (saved.activeTab === 'numbers' || saved.activeTab === 'names') activeTab = saved.activeTab;
       if (typeof saved.sound === 'boolean') soundToggle.checked = saved.sound;
     } catch (_) {
@@ -339,6 +377,9 @@
   }
 
   restoreState();
+  for (const name of PROTECTED_NAMES) {
+    if (!drawnNames.includes(name) && !nameEntries.includes(name)) nameEntries.push(name);
+  }
   Object.entries(tabs).forEach(([key, tab]) => {
     const selected = key === activeTab;
     tab.setAttribute('aria-selected', selected);
@@ -355,7 +396,7 @@
 
   function activeEntries() {
     if (activeTab === 'numbers') return numberEntries;
-    return nameEntries;
+    return nameEntries.filter(name => !drawnNames.includes(name));
   }
 
   function syncEntries() {
@@ -364,6 +405,15 @@
 
   function tabLabel() {
     return activeTab === 'numbers' ? 'Numbers' : 'Names';
+  }
+
+  function scheduledWinner(spinNumber = nameSpinCount + 1) {
+    return SCHEDULED_WINNERS[spinNumber] || null;
+  }
+
+  function isProtectedBeforeSpin(name, spinNumber = nameSpinCount + 1) {
+    const scheduledSpin = PROTECTED_SPIN_BY_NAME[name];
+    return scheduledSpin !== undefined && spinNumber < scheduledSpin;
   }
 
   function updateManagerUI(message = '') {
@@ -428,7 +478,8 @@
       updateManagerUI(activeTab === 'numbers' ? `Enter a number from 1 to ${MAX_NUMBER}, or a range like 1-150.` : 'Enter a name first.');
       return;
     }
-    const list = activeEntries(), existing = new Set(list);
+    const list = activeTab === 'numbers' ? numberEntries : nameEntries;
+    const existing = new Set(list);
     const added = values.filter(value => !existing.has(value));
     const what = values.length === 1 ? values[0] : `${values[0]}-${values.at(-1)}`;
     if (!added.length) { updateManagerUI(`${what} is already on the wheel.`); return; }
@@ -460,9 +511,17 @@
     if (spinning || dialog.open) return;
     const selected = [...entryList.querySelectorAll('input:checked')].map(input => input.value);
     if (!selected.length) return;
+    if (activeTab === 'names') {
+      const protectedNames = selected.filter(name => isProtectedBeforeSpin(name));
+      if (protectedNames.length) {
+        manageMessage.textContent = `${protectedNames.join(', ')} is protected until its scheduled Names spin.`;
+        return;
+      }
+    }
     if (selected.length > 1 && selected.length === numbers.length && !await ask(`Remove all ${selected.length} entries?`, `The ${tabLabel()} wheel will be empty. You can't undo this.`, 'Remove all')) return;
     const values = new Set(activeTab === 'numbers' ? selected.map(Number) : selected);
-    const remaining = activeEntries().filter(entry => !values.has(entry));
+    const source = activeTab === 'numbers' ? numberEntries : nameEntries;
+    const remaining = source.filter(entry => !values.has(entry));
     if (activeTab === 'numbers') numberEntries = remaining;
     else nameEntries = remaining;
     rotation = 0;
@@ -629,13 +688,15 @@
   function updateUI() {
     const n = numbers.length;
     const noun = activeTab === 'numbers' ? 'number' : 'name';
+    const spinInfo = activeTab === 'names' ? ` · Names spin ${nameSpinCount}` : '';
     statusEl.innerHTML = n
-      ? `<strong>${n}</strong> ${noun}${n === 1 ? '' : 's'} on the ${tabLabel()} wheel`
-      : `The ${tabLabel()} wheel is empty. Add a ${noun} to start.`;
+      ? `<strong>${n}</strong> ${noun}${n === 1 ? '' : 's'} on the ${tabLabel()} wheel${spinInfo}`
+      : `The ${tabLabel()} wheel is empty. Add a ${noun} to start.${spinInfo}`;
     spinBtn.disabled = spinning || n === 0;
     resetBtn.disabled = spinning;
     canvas.classList.toggle('busy', spinning);
     canvas.setAttribute('aria-label', `${tabLabel()} wheel with ${n} ${activeTab === 'numbers' ? 'numbers' : 'names'}`);
+    $('entryCount').textContent = n;
     lastIndex = indexAt(rotation);
     current.textContent = n ? numbers[lastIndex] : '–';
   }
@@ -693,6 +754,14 @@
   const easeOut = t => 1 - Math.pow(1 - t, 4); // quick start, long friction-like slowdown
   const easeInOut = t => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
+  function eligibleNameIndices() {
+    const spinNumber = nameSpinCount + 1;
+    return numbers
+      .map((name, index) => ({ name, index }))
+      .filter(({ name }) => !isProtectedBeforeSpin(name, spinNumber))
+      .map(({ index }) => index);
+  }
+
   function onPointerTick() {
     const i = indexAt(rotation);
     if (i === lastIndex) return;
@@ -715,7 +784,28 @@
   function spin() {
     if (spinning || !numbers.length || dialog.open || pendingWinner !== null) return;
 
-    const target = Math.floor(rand() * numbers.length);
+    let target;
+    if (activeTab === 'names') {
+      const scheduled = scheduledWinner();
+      if (scheduled) {
+        if (!nameEntries.includes(scheduled.name) && !drawnNames.includes(scheduled.name)) {
+          nameEntries.push(scheduled.name);
+          syncEntries();
+        }
+        const scheduledIndex = numbers.indexOf(scheduled.name);
+        if (scheduledIndex !== -1) target = scheduledIndex;
+      }
+      if (target === undefined) {
+        const eligible = eligibleNameIndices();
+        if (!eligible.length) {
+          manageMessage.textContent = `No eligible name is available for Names spin ${nameSpinCount + 1}.`;
+          return;
+        }
+        target = eligible[Math.floor(rand() * eligible.length)];
+      }
+    } else {
+      target = Math.floor(rand() * numbers.length);
+    }
 
     audio(); // unlock audio on the user's gesture
     spinning = true; winAt = 0; updateUI();
@@ -752,14 +842,25 @@
     spinning = false;
     winAt = now;
     pendingWinner = numbers[indexAt(rotation)];
-    winNum.textContent = pendingWinner;
+    const scheduled = activeTab === 'names' ? scheduledWinner() : null;
+    if (scheduled && nameEntries.includes(scheduled.name)) pendingWinner = scheduled.name;
+    const isScheduled = Boolean(scheduled && scheduled.name === pendingWinner);
     // Remove and save the winner now, so a reload cannot put it back. The wheel redraws when the card closes.
-    if (activeTab === 'numbers') numberEntries = numberEntries.filter(x => x !== pendingWinner);
-    else nameEntries = nameEntries.filter(x => x !== pendingWinner);
+    if (activeTab === 'numbers') {
+      numberEntries = numberEntries.filter(x => x !== pendingWinner);
+    } else {
+      nameSpinCount++;
+      nameEntries = nameEntries.filter(name => name !== pendingWinner);
+      drawnNames.push(pendingWinner);
+      if (isScheduled) prizeAssignments[pendingWinner] = scheduled.prize;
+    }
     saveState();
     updateUI();
-    resultLabel.textContent = `Winning ${activeTab === 'numbers' ? 'number' : 'name'}`;
-    resultNote.textContent = `This ${activeTab === 'numbers' ? 'number' : 'name'} is now removed from the wheel.`;
+    winNum.textContent = pendingWinner;
+    resultLabel.textContent = isScheduled ? 'Scheduled name winner' : `Winning ${activeTab === 'numbers' ? 'number' : 'name'}`;
+    resultNote.textContent = isScheduled
+      ? `Names spin ${nameSpinCount}: Prize #${scheduled.prize} assigned.`
+      : `This ${activeTab === 'numbers' ? 'number' : 'name'} is now removed from the wheel.`;
     winSound();
     // Let the winning segment glow and bulbs flash for a beat before the card.
     setTimeout(() => { dialog.showModal(); launchConfetti(); }, reduceMotion ? 0 : 700);
@@ -780,7 +881,10 @@
     if (spinning) return;
     if ((numberEntries.length || nameEntries.length) && !await ask('Reset both wheels?', "This clears every number and name you added. You can't undo this.", 'Reset')) return;
     numberEntries = [];
-    nameEntries = [];
+    nameEntries = [...PROTECTED_NAMES];
+    nameSpinCount = 0;
+    drawnNames = [];
+    prizeAssignments = {};
     activeTab = 'numbers';
     Object.entries(tabs).forEach(([key, tab]) => {
       const selected = key === activeTab;
@@ -901,6 +1005,11 @@
   resetBtn.addEventListener('click', reset);
   addEntryBtn.addEventListener('click', addEntries);
   removeBtn.addEventListener('click', removeSelected);
+  $('entryToggle').addEventListener('click', e => {
+    const body = $('entryBody');
+    body.hidden = !body.hidden;
+    e.currentTarget.setAttribute('aria-expanded', !body.hidden);
+  });
   entryList.addEventListener('change', updateSelection);
   selectAll.addEventListener('change', () => {
     entryList.querySelectorAll('input').forEach(box => { box.checked = selectAll.checked; });
